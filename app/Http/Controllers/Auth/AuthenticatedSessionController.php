@@ -28,20 +28,28 @@ class AuthenticatedSessionController extends Controller
     /**
      * Handle an incoming authentication request.
      */
-    public function store(LoginRequest $request): mixed
+    public function store(LoginRequest $request): RedirectResponse
     {
         $request->authenticate();
 
+        if (auth()->user() && auth()->user()->is_archived) {
+            \Illuminate\Support\Facades\Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()->withErrors([
+                'email' => 'Your account has been archived. Please contact the store owner.',
+            ])->onlyInput('email');
+        }
+
         $request->session()->regenerate();
 
-        LoginHistory::create([
-            'user_id' => Auth::id(),
-            'ip_address' => $request->ip(),
-            'device' => $request->userAgent(),
-            'logged_in_at' => now(),
-        ]);
+        // Redirect Staff directly to Sales/POS, and Owner/Admin to Dashboard
+        if (auth()->user() && auth()->user()->role === 'Staff') {
+            return redirect()->intended(route('sales.index', absolute: false));
+        }
 
-        return Inertia::location(route('dashboard'));
+        return redirect()->intended(route('dashboard', absolute: false));
     }
 
     /**

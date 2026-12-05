@@ -14,6 +14,16 @@
 
 <body class="bg-slate-50 min-h-screen text-slate-800 antialiased">
 
+    @if(auth()->check() && auth()->user()->is_archived)
+        @php
+            \Illuminate\Support\Facades\Auth::logout();
+            request()->session()->invalidate();
+            request()->session()->regenerateToken();
+        @endphp
+        <script>window.location.href = "{{ route('login') }}";</script>
+    @endif
+
+
     <div class="flex min-h-screen">
 
         <!-- SIDEBAR PANEL -->
@@ -56,20 +66,23 @@
                 Products
             </a>
 
-            <a href="{{ route('reports.index') }}"
-                class="px-4 py-3 rounded-xl text-sm transition block {{ Request::is('reports*') ? 'bg-emerald-900 text-white font-bold' : 'text-slate-500 font-medium hover:bg-emerald-900 hover:text-white' }}">
-                Reports
-            </a>
+            @if((auth()->user()->role ?? 'Admin') !== 'Staff')
+                <a href="{{ route('reports.index') }}"
+                    class="px-4 py-3 rounded-xl text-sm transition block {{ Request::is('reports*') ? 'bg-emerald-900 text-white font-bold' : 'text-slate-500 font-medium hover:bg-emerald-900 hover:text-white' }}">
+                    Reports
+                </a>
 
-            <a href="{{ route('settings.index') }}"
-                class="px-4 py-3 rounded-xl text-sm transition block {{ Request::is('settings*') ? 'bg-emerald-900 text-white font-bold' : 'text-slate-500 font-medium hover:bg-emerald-900 hover:text-white' }}">
-                Settings
-            </a>
+                <a href="{{ route('settings.index') }}"
+                    class="px-4 py-3 rounded-xl text-sm transition block {{ Request::is('settings*') ? 'bg-emerald-900 text-white font-bold' : 'text-slate-500 font-medium hover:bg-emerald-900 hover:text-white' }}">
+                    Settings
+                </a>
 
-            <a href="{{ route('admin.index') }}"
-                class="px-4 py-3 rounded-xl text-sm transition block {{ Request::is('admin*') ? 'bg-emerald-900 text-white font-bold' : 'text-slate-500 font-medium hover:bg-emerald-900 hover:text-white' }}">
-                Admin
-            </a>
+                <a href="{{ route('admin.index') }}"
+                    class="px-4 py-3 rounded-xl text-sm transition block {{ Request::is('admin*') ? 'bg-emerald-900 text-white font-bold' : 'text-slate-500 font-medium hover:bg-emerald-900 hover:text-white' }}">
+                    Admin
+                </a>
+            @endif
+
 
             <a href="{{ route('online-orders.index') }}"
                 class="px-4 py-3 rounded-xl text-sm transition block {{ Request::is('online-orders*') ? 'bg-emerald-900 text-white font-bold' : 'text-slate-500 font-medium hover:bg-emerald-900 hover:text-white' }}">
@@ -113,7 +126,9 @@
                     <button type="button" onclick="openProfileModal()"
                         class="text-emerald-100 hover:text-white font-medium">
                         {{ $user?->name ?? 'Admin' }}
+                        ({{ ($user?->role ?? 'Admin') === 'Admin' ? 'Owner' : ($user?->role ?? 'Staff') }})
                     </button>
+
                     <button type="button" onclick="toggleSidebar()" class="font-bold text-white tracking-wide">
                         Menu
                     </button>

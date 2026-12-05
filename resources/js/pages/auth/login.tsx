@@ -36,7 +36,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
 
                 {/* App Logo Pill */}
                 <div className="bg-[#1b5335] text-white font-black text-xs tracking-wider uppercase px-8 py-3 rounded-full mb-12 shadow-sm">
-                    Grocery Store App
+                    Grocery Store
                 </div>
 
                 {/* Welcome Header Titles */}

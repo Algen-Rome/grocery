@@ -12,7 +12,7 @@ use App\Http\Controllers\OrderController;
 use App\Models\Setting;
 
 Route::get('/', function () {
-    return redirect()->route('dashboard');
+    return redirect()->route('login');
 });
 
 Route::get('/dashboard', function () {
@@ -303,6 +303,11 @@ Route::post('/sales/store', function (Illuminate\Http\Request $request) {
             'order_number' => $orderNumber,
             'items' => $itemsPayload,
         ]);
+        if (auth()->check()) {
+            auth()->user()->increment('spend_amount', floatval($request->total_amount));
+        }
+
+
     });
 
     return redirect('/sales-ledger')->with('success', 'Multi-item sale created and stock decremented successfully!');
@@ -380,6 +385,11 @@ Route::post('/products', function (\Illuminate\Http\Request $request) {
 
     return redirect()->route('products.index')->with('success', 'New product successfully added!');
 })->name('products.store');
+
+if (auth()->check() && auth()->user()->role === 'Staff') {
+    return redirect()->route('sales.index');
+}
+
 
 
 
@@ -603,6 +613,11 @@ Route::get('/reports/financial', function () {
     ));
 })->name('reports.financial');
 
+if (auth()->check() && auth()->user()->role === 'Staff') {
+    return redirect()->route('sales.index');
+}
+
+
 Route::get('/settings', function () {
     $setting = Setting::firstOrCreate([], [
         'store_name' => 'Grocery Admin',
@@ -704,25 +719,42 @@ Route::post('/settings', function (Illuminate\Http\Request $request) {
     return redirect()->route('settings.index')->with('success', 'Settings updated successfully.');
 })->name('settings.update');
 
-Route::get('/admin', function (Illuminate\Http\Request $request) {
-    $roleFilter = $request->query('role', 'all');
+Route::get('/admin', function (\Illuminate\Http\Request $request) {
+    if (auth()->check() && auth()->user()->role === 'Staff') {
+        return redirect()->route('sales.index')->with('error', 'Access restricted to Store Owners.');
+    }
 
+    $roleFilter = $request->query('role', 'all');
     $query = \App\Models\User::orderByDesc('id');
 
-    if ($roleFilter !== 'all') {
-        $query->where('role', $roleFilter);
+    if ($roleFilter === 'Archived') {
+        $query->where('is_archived', true);
+    } else {
+        $query->where('is_archived', false);
+        if ($roleFilter !== 'all') {
+            $query->where('role', $roleFilter);
+        }
     }
 
     $users = $query->get();
 
-    $totalUsers = \App\Models\User::count();
-    $adminsAndStaff = \App\Models\User::whereIn('role', ['Admin', 'Staff'])->count();
-    $activeSessions = \Illuminate\Support\Facades\DB::table('sessions')->count();
+    $totalUsers = \App\Models\User::where('is_archived', false)->count();
+    $adminsAndStaff = \App\Models\User::where('is_archived', false)->whereIn('role', ['Admin', 'Staff'])->count();
+    $archivedCount = \App\Models\User::where('is_archived', true)->count();
+    $activeSessions = \Illuminate\Support\Facades\DB::table('sessions')
+        ->whereNotNull('user_id')
+        ->where('last_activity', '>=', now()->subMinutes(30)->timestamp)
+        ->count();
 
-    return view('admin', compact('users', 'totalUsers', 'adminsAndStaff', 'activeSessions', 'roleFilter'));
+
+    return view('admin', compact('users', 'totalUsers', 'adminsAndStaff', 'archivedCount', 'activeSessions', 'roleFilter'));
 })->name('admin.index');
 
-Route::post('/admin/users', function (Illuminate\Http\Request $request) {
+Route::post('/admin/users', function (\Illuminate\Http\Request $request) {
+    if (auth()->check() && auth()->user()->role === 'Staff') {
+        return redirect()->route('sales.index');
+    }
+
     $validated = $request->validate([
         'name' => 'required|string|max:255',
         'email' => 'required|email|unique:users,email',
@@ -737,38 +769,65 @@ Route::post('/admin/users', function (Illuminate\Http\Request $request) {
         'role' => $validated['role'],
         'spend_amount' => $validated['spend_amount'] ?? 0,
         'password' => \Illuminate\Support\Facades\Hash::make($validated['password']),
+        'is_archived' => false,
     ]);
 
     return redirect()->route('admin.index')->with('success', 'User added successfully.');
 })->name('admin.users.store');
 
-Route::put('/admin/users/{user}', function (Illuminate\Http\Request $request, \App\Models\User $user) {
+Route::put('/admin/users/{user}', function (\Illuminate\Http\Request $request, \App\Models\User $user) {
+    if (auth()->check() && auth()->user()->role === 'Staff') {
+        return redirect()->route('sales.index');
+    }
+
     $validated = $request->validate([
         'name' => 'required|string|max:255',
         'email' => 'required|email|unique:users,email,' . $user->id,
         'role' => 'required|in:Admin,Staff,Customer',
         'spend_amount' => 'nullable|numeric|min:0',
+        'password' => 'nullable|string|min:6',
     ]);
 
-    $user->update([
+    $updateData = [
         'name' => $validated['name'],
         'email' => $validated['email'],
         'role' => $validated['role'],
         'spend_amount' => $validated['spend_amount'] ?? 0,
-    ]);
+    ];
+
+    if (!empty($validated['password'])) {
+        $updateData['password'] = \Illuminate\Support\Facades\Hash::make($validated['password']);
+    }
+
+    $user->update($updateData);
 
     return redirect()->route('admin.index')->with('success', 'User updated successfully.');
 })->name('admin.users.update');
 
-Route::delete('/admin/users/{user}', function (\App\Models\User $user) {
-    if ($user->id === auth()->id()) {
-        return redirect()->route('admin.index')->withErrors(['error' => 'You cannot remove your own active account.']);
+Route::patch('/admin/users/{user}/archive', function (\App\Models\User $user) {
+    if (auth()->check() && auth()->user()->role === 'Staff') {
+        return redirect()->route('sales.index');
     }
 
-    $user->delete();
+    if ($user->id === auth()->id()) {
+        return redirect()->route('admin.index')->withErrors(['error' => 'You cannot archive your own active account.']);
+    }
 
-    return redirect()->route('admin.index')->with('success', 'User removed successfully.');
-})->name('admin.users.destroy');
+    $user->update(['is_archived' => true]);
+
+    return redirect()->route('admin.index')->with('success', "{$user->name}'s account has been archived.");
+})->name('admin.users.archive');
+
+Route::patch('/admin/users/{user}/restore', function (\App\Models\User $user) {
+    if (auth()->check() && auth()->user()->role === 'Staff') {
+        return redirect()->route('sales.index');
+    }
+
+    $user->update(['is_archived' => false]);
+
+    return redirect()->route('admin.index', ['role' => 'Archived'])->with('success', "{$user->name}'s account has been restored.");
+})->name('admin.users.restore');
+
 
 
 Route::get('/online-orders', function (\Illuminate\Http\Request $request) {
@@ -1073,5 +1132,10 @@ Route::post('/profile/update', function (\Illuminate\Http\Request $request) {
 
     return back()->with('success', 'Profile updated successfully!');
 })->middleware('auth')->name('profile.update');
+
+Route::get('/ping', function () {
+    return 'pong';
+});
+
 
 require __DIR__ . '/auth.php';
