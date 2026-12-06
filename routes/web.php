@@ -146,24 +146,135 @@ Route::get('/products', function () {
     return view('products-index', compact('products', 'totalProducts', 'lowStockItems', 'outOfStock'));
 })->name('products.index');
 
-Route::post('/products/{id}/update', function (\Illuminate\Http\Request $request, $id) {
+// Helper closure for automatic Category Shelf-Life calculation (zero manual typing)
+$resolveExpiryDate = function (?string $manualDate, ?string $category): string {
+    if (!empty($manualDate)) {
+        return $manualDate;
+    }
+    $shelfLifeDays = match (strtolower(trim((string) $category))) {
+        'bakery' => 5,
+        'meat & poultry', 'meat & seafood' => 5,
+        'fruits & vegetables' => 7,
+        'dairy' => 14,
+        'beverages' => 180,
+        'pantry & canned' => 365,
+        default => 30,
+    };
+    return now()->addDays($shelfLifeDays)->toDateString();
+};
+
+Route::post('/products/{id}/update', function (\Illuminate\Http\Request $request, $id) use ($resolveExpiryDate) {
     $validated = $request->validate([
         'name' => 'required|string|max:255',
+        'category' => 'nullable|string|max:100',
         'price' => 'required|numeric|min:0',
         'stock_count' => 'required|integer|min:0',
         'reorder_level' => 'required|integer|min:0',
+        'expiry_date' => 'nullable|date',
     ]);
 
     DB::table('products')->where('id', $id)->update([
         'name' => $validated['name'],
+        'category' => $validated['category'] ?? 'General',
         'price' => $validated['price'],
         'stock_count' => $validated['stock_count'],
         'reorder_level' => $validated['reorder_level'],
+        'expiry_date' => $resolveExpiryDate($validated['expiry_date'] ?? null, $validated['category'] ?? null),
         'updated_at' => now(),
     ]);
 
     return redirect()->route('products.index')->with('success', 'Product inventory records updated successfully!');
 })->name('products.update');
+
+Route::post('/products', function (\Illuminate\Http\Request $request) use ($resolveExpiryDate) {
+    $validated = $request->validate([
+        'name' => 'required|string|max:255',
+        'category' => 'nullable|string|max:100',
+        'price' => 'required|numeric|min:0',
+        'stock_count' => 'required|integer|min:0',
+        'reorder_level' => 'required|integer|min:0',
+        'expiry_date' => 'nullable|date',
+    ]);
+
+    $category = $validated['category'] ?? 'General';
+
+    DB::table('products')->insert([
+        'name' => $validated['name'],
+        'category' => $category,
+        'price' => $validated['price'],
+        'stock_count' => $validated['stock_count'],
+        'reorder_level' => $validated['reorder_level'],
+        'expiry_date' => $resolveExpiryDate($validated['expiry_date'] ?? null, $category),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    return redirect()->route('products.index')->with('success', 'New product added with automatic shelf-life tracking!');
+})->name('products.storeSecure');
+
+// Download Sample CSV Template for 1,000+ Bulk Products
+Route::get('/products/import/template', function () {
+    return response()->streamDownload(function () {
+        $handle = fopen('php://output', 'w');
+        fputcsv($handle, ['name', 'category', 'price', 'stock_count', 'reorder_level', 'expiry_date']);
+        fputcsv($handle, ['Fresh Milk (1L)', 'Dairy', '95.00', '40', '10', now()->addDays(14)->toDateString()]);
+        fputcsv($handle, ['Jasmine Rice (5kg)', 'Pantry & Canned', '280.00', '100', '15', '']);
+        fclose($handle);
+    }, 'products-import-template.csv');
+})->name('products.import.template');
+
+// Bulk CSV Product Import (Creates or Updates Existing Products by Name)
+Route::post('/products/import/csv', function (\Illuminate\Http\Request $request) use ($resolveExpiryDate) {
+    $request->validate([
+        'csv_file' => 'required|file|mimes:csv,txt|max:5120',
+    ]);
+
+    $file = fopen($request->file('csv_file')->getRealPath(), 'r');
+    $header = fgetcsv($file);
+    $importedCount = 0;
+
+    while (($row = fgetcsv($file)) !== false) {
+        if (count($row) < 4 || empty(trim($row[0]))) {
+            continue;
+        }
+
+        $name = trim($row[0]);
+        $category = !empty(trim($row[1] ?? '')) ? trim($row[1]) : 'General';
+        $price = floatval($row[2] ?? 0);
+        $stockCount = intval($row[3] ?? 0);
+        $reorderLevel = intval($row[4] ?? 10);
+        $expiryDate = $resolveExpiryDate(trim($row[5] ?? ''), $category);
+
+        $existing = DB::table('products')->where('name', $name)->first();
+
+        if ($existing) {
+            DB::table('products')->where('id', $existing->id)->update([
+                'category' => $category,
+                'price' => $price,
+                'stock_count' => $existing->stock_count + $stockCount,
+                'reorder_level' => $reorderLevel,
+                'expiry_date' => $expiryDate,
+                'updated_at' => now(),
+            ]);
+        } else {
+            DB::table('products')->insert([
+                'name' => $name,
+                'category' => $category,
+                'price' => $price,
+                'stock_count' => $stockCount,
+                'reorder_level' => $reorderLevel,
+                'expiry_date' => $expiryDate,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        $importedCount++;
+    }
+
+    fclose($file);
+
+    return redirect()->route('products.index')->with('success', "Successfully imported/updated {$importedCount} products!");
+})->name('products.import.csv');
 
 Route::post('/products/{id}/adjust-stock', function (\Illuminate\Http\Request $request, $id) {
     $validated = $request->validate([
@@ -719,6 +830,7 @@ Route::post('/settings', function (Illuminate\Http\Request $request) {
     return redirect()->route('settings.index')->with('success', 'Settings updated successfully.');
 })->name('settings.update');
 
+
 Route::get('/admin', function (\Illuminate\Http\Request $request) {
     if (auth()->check() && auth()->user()->role === 'Staff') {
         return redirect()->route('sales.index')->with('error', 'Access restricted to Store Owners.');
@@ -948,24 +1060,65 @@ Route::get('/online-orders/{order}', function (\App\Models\OnlineOrder $order) {
 
 // 4. Update Order Status
 
+// 4. Update Order Status (With Automatic Stock Restoration on Cancel)
 Route::patch('/online-orders/{order}/status', function (\Illuminate\Http\Request $request, \App\Models\OnlineOrder $order) {
     $validated = $request->validate([
         'status' => 'required|in:New,Preparing,Delivered,Cancelled',
     ]);
 
-    $order->update(['status' => $validated['status']]);
+    $previousStatus = $order->status;
+    $newStatus = $validated['status'];
 
-    return back()->with('success', "Order #ON-{$order->id} updated to {$validated['status']}.");
+    \Illuminate\Support\Facades\DB::transaction(function () use ($order, $previousStatus, $newStatus) {
+        $order->load('items');
+
+        // Restore stock if moving INTO Cancelled from a non-cancelled status
+        if ($previousStatus !== 'Cancelled' && $newStatus === 'Cancelled') {
+            foreach ($order->items as $item) {
+                if ($item->product_id) {
+                    \App\Models\Product::where('id', $item->product_id)->increment('stock_count', $item->quantity);
+                }
+            }
+        }
+
+        // Re-deduct stock if an order is un-cancelled back to active
+        if ($previousStatus === 'Cancelled' && $newStatus !== 'Cancelled') {
+            foreach ($order->items as $item) {
+                if ($item->product_id) {
+                    \App\Models\Product::where('id', $item->product_id)->decrement('stock_count', $item->quantity);
+                }
+            }
+        }
+
+        $order->update(['status' => $newStatus]);
+    });
+
+    return back()->with('success', "Order #ON-{$order->id} updated to {$newStatus}.");
 })->name('online-orders.status');
-// Delete Online Order
+
+// Delete Online Order (Restores Stock if Not Already Cancelled)
 Route::delete('/online-orders/{order}', function (\App\Models\OnlineOrder $order) {
     $orderNumber = '#ON-' . str_pad($order->id, 4, '0', STR_PAD_LEFT);
-    $order->items()->delete();
-    $order->delete();
+
+    \Illuminate\Support\Facades\DB::transaction(function () use ($order) {
+        $order->load('items');
+
+        if ($order->status !== 'Cancelled') {
+            foreach ($order->items as $item) {
+                if ($item->product_id) {
+                    \App\Models\Product::where('id', $item->product_id)->increment('stock_count', $item->quantity);
+                }
+            }
+        }
+
+        $order->items()->delete();
+        $order->delete();
+    });
 
     return redirect()->route('online-orders.index')
-        ->with('success', "Order {$orderNumber} deleted successfully.");
+        ->with('success', "Order {$orderNumber} deleted and stock restored.");
 })->name('online-orders.destroy');
+
 
 
 // 5. Export Online Orders to CSV
@@ -1133,9 +1286,13 @@ Route::post('/profile/update', function (\Illuminate\Http\Request $request) {
     return back()->with('success', 'Profile updated successfully!');
 })->middleware('auth')->name('profile.update');
 
-Route::get('/ping', function () {
-    return 'pong';
+Route::get('/logout', function (\Illuminate\Http\Request $request) {
+    \Illuminate\Support\Facades\Auth::logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+    return redirect()->route('login');
 });
+
 
 
 require __DIR__ . '/auth.php';

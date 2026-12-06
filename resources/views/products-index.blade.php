@@ -5,15 +5,22 @@
         <!-- Main Working Canvas -->
         <main class="flex-1 p-0 lg:p-8">
 
-            <!-- Header & Add Products CTA -->
+            <!-- Header & Add Products / Import CSV CTA -->
             <div class="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3 mb-5 lg:mb-6">
                 <h1 class="lg:hidden text-2xl font-extrabold text-slate-900">Products</h1>
                 <div class="hidden lg:block"></div>
-                <button type="button" onclick="toggleAddProductModal()"
-                    class="w-full lg:w-auto px-10 py-3.5 lg:py-4 bg-[#165334] lg:bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-xl shadow-sm transition border-0 cursor-pointer tracking-wide text-center">
-                    + Add Products
-                </button>
+                <div class="grid grid-cols-2 lg:flex gap-2.5 lg:gap-3">
+                    <button type="button" onclick="document.getElementById('importCsvModal').classList.remove('hidden')"
+                        class="w-full lg:w-auto px-5 py-3.5 lg:py-4 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-bold text-xs rounded-xl shadow-sm transition cursor-pointer tracking-wide text-center">
+                        Import CSV
+                    </button>
+                    <button type="button" onclick="toggleAddProductModal()"
+                        class="w-full lg:w-auto px-8 py-3.5 lg:py-4 bg-[#165334] lg:bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs rounded-xl shadow-sm transition border-0 cursor-pointer tracking-wide text-center">
+                        + Add Products
+                    </button>
+                </div>
             </div>
+
 
             <!-- Floating Overlay Modal Window Layer for Adding Products -->
             <div id="addProductModal"
@@ -69,6 +76,51 @@
                     </div>
                 </div>
             </div>
+            <!-- Bulk CSV Import Modal -->
+            <div id="importCsvModal"
+                class="hidden fixed inset-0 bg-black/45 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden p-6 relative space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h5 class="text-sm font-black text-slate-800 uppercase tracking-wide">Bulk Import Products (CSV)
+                        </h5>
+                        <button type="button" onclick="document.getElementById('importCsvModal').classList.add('hidden')"
+                            class="text-gray-400 hover:text-gray-600 text-xs font-bold bg-transparent border-0 cursor-pointer">
+                            Cancel
+                        </button>
+                    </div>
+
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        Upload a CSV spreadsheet to add or restock hundreds of products at once. Leave
+                        <strong>expiry_date</strong> blank to auto-calculate from the product's category shelf life.
+                    </p>
+
+                    <div
+                        class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex justify-between items-center text-xs">
+                        <span class="font-semibold text-slate-700">Need the spreadsheet format?</span>
+                        <a href="{{ route('products.import.template') }}"
+                            class="font-bold text-emerald-700 hover:underline">
+                            Download Sample CSV
+                        </a>
+                    </div>
+
+                    <form action="{{ route('products.import.csv') }}" method="POST" enctype="multipart/form-data"
+                        class="space-y-4">
+                        @csrf
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Select
+                                CSV File</label>
+                            <input type="file" name="csv_file" accept=".csv" required
+                                class="w-full border border-gray-200 rounded-lg p-2.5 text-xs text-gray-800 bg-white">
+                        </div>
+
+                        <button type="submit" style="background-color: #165334; color: #ffffff;"
+                            class="w-full py-3.5 hover:opacity-95 font-bold rounded-xl transition text-xs uppercase tracking-wider shadow-sm cursor-pointer">
+                            Upload &amp; Import Products
+                        </button>
+                    </form>
+                </div>
+            </div>
+
             <!-- Filter Control Matrix Grid Wrapper -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 lg:gap-4 mb-5 lg:mb-8">
                 <select id="categoryFilter" onchange="filterProductsTable()"
@@ -177,8 +229,27 @@
                                 <td
                                     class="block lg:table-cell lg:py-4 lg:px-4 font-bold text-gray-900 text-sm lg:text-xs pb-2 lg:pb-4">
                                     <div>{{ $product->name }}</div>
+                                    @if(!empty($product->expiry_date))
+                                        @php
+                                            $daysLeft = (int) now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($product->expiry_date)->startOfDay(), false);
+                                        @endphp
+                                        @if($daysLeft < 0)
+                                            <span
+                                                class="inline-block mt-1 px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-extrabold">
+                                                Expired ({{ \Carbon\Carbon::parse($product->expiry_date)->format('M d') }})
+                                            </span>
+                                        @elseif($daysLeft <= 14)
+                                            <span
+                                                class="inline-block mt-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-extrabold">
+                                                Expires in {{ $daysLeft }}d
+                                                ({{ \Carbon\Carbon::parse($product->expiry_date)->format('M d') }})
+                                            </span>
+                                        @endif
+                                    @endif
+
                                     <div class="lg:hidden text-[11px] font-medium text-gray-400 mt-0.5">
-                                        {{ $product->category ?? 'General' }}</div>
+                                        {{ $product->category ?? 'General' }}
+                                    </div>
                                 </td>
 
                                 <!-- Category (Desktop Only) -->

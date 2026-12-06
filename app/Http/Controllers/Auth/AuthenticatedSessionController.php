@@ -28,12 +28,15 @@ class AuthenticatedSessionController extends Controller
     /**
      * Handle an incoming authentication request.
      */
-    public function store(LoginRequest $request): RedirectResponse
+    /**
+     * Handle an incoming authentication request.
+     */
+    public function store(LoginRequest $request)
     {
         $request->authenticate();
 
-        if (auth()->user() && auth()->user()->is_archived) {
-            \Illuminate\Support\Facades\Auth::guard('web')->logout();
+        if (Auth::user() && Auth::user()->is_archived) {
+            Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
@@ -44,13 +47,24 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        // Redirect Staff directly to Sales/POS, and Owner/Admin to Dashboard
-        if (auth()->user() && auth()->user()->role === 'Staff') {
-            return redirect()->intended(route('sales.index', absolute: false));
+        // Record login history for Settings -> Security
+        if (class_exists(LoginHistory::class) && Auth::check()) {
+            LoginHistory::create([
+                'user_id' => Auth::id(),
+                'ip_address' => $request->ip(),
+                'device' => $request->userAgent(),
+                'logged_in_at' => now(),
+            ]);
         }
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        // Force full browser redirect from Inertia login to Blade dashboard/sales
+        if (Auth::user() && Auth::user()->role === 'Staff') {
+            return Inertia::location(route('sales.index'));
+        }
+
+        return Inertia::location(route('dashboard'));
     }
+
 
     /**
      * Destroy an authenticated session.
