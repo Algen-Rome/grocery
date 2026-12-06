@@ -28,6 +28,17 @@
                 Official Invoice
             </span>
         </div>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('sales.receipt', $order->id) }}" style="background-color: #165334; color: #ffffff;"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-sm hover:opacity-95 transition">
+                Print Receipt
+            </a>
+            <span
+                class="bg-green-50 text-green-700 text-xs font-black tracking-widest uppercase px-3 py-1.5 rounded-xl">
+                Official Invoice
+            </span>
+        </div>
+
 
         <!-- Receipt Main Tracking Metadata Identification Header Details -->
         <div class="mb-8">
@@ -54,7 +65,8 @@
                 <p class="text-gray-400 text-xs uppercase tracking-wider font-extrabold mb-1">Destination Delivery
                     Address</p>
                 <p class="text-gray-700 font-bold text-base leading-relaxed">
-                    {{ $order->delivery_address ?? 'Store Counter Pickup' }}</p>
+                    {{ $order->delivery_address ?? 'Store Counter Pickup' }}
+                </p>
             </div>
         </div>
 

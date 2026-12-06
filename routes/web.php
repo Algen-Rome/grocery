@@ -423,6 +423,18 @@ Route::post('/sales/store', function (Illuminate\Http\Request $request) {
 
     return redirect('/sales-ledger')->with('success', 'Multi-item sale created and stock decremented successfully!');
 })->name('sales.store');
+
+Route::get('/sales/{order}/receipt', function (\App\Models\Order $order) {
+    $setting = \App\Models\Setting::first();
+    $vatRate = floatval($setting->vat_rate ?? 12);
+    $totalAmount = floatval($order->total_amount ?? 0);
+    $vatableSales = $vatRate > 0 ? $totalAmount / (1 + ($vatRate / 100)) : $totalAmount;
+    $vatAmount = $totalAmount - $vatableSales;
+
+    return view('receipt', compact('order', 'setting', 'vatRate', 'totalAmount', 'vatableSales', 'vatAmount'));
+})->name('sales.receipt');
+
+
 // Fetches detailed item attributes for an order transaction log to display in a modal overlay
 Route::get('/sales/{id}/json', function ($id) {
     $sale = DB::table('orders')->where('id', $id)->first();

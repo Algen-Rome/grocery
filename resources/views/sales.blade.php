@@ -145,6 +145,10 @@
                                     class="text-emerald-700 hover:text-emerald-900 font-bold text-xs">
                                     View
                                 </a>
+                                <a href="{{ route('sales.receipt', $sale->id) }}"
+                                    class="text-slate-700 hover:text-black font-bold text-xs">
+                                    Receipt
+                                </a>
                                 <form action="{{ route('sales.destroy', $sale->id) }}" method="POST"
                                     onsubmit="return confirm('Are you sure you want to delete this order?');"
                                     class="inline m-0 p-0">
@@ -156,6 +160,7 @@
                                     </button>
                                 </form>
                             </div>
+
                         </div>
                     @empty
                         <p
@@ -217,6 +222,10 @@
                                                 class="text-emerald-600 hover:text-emerald-700 transition">
                                                 View
                                             </a>
+                                            <a href="{{ route('sales.receipt', $sale->id) }}"
+                                                class="text-slate-600 hover:text-slate-900 transition">
+                                                Receipt
+                                            </a>
                                             <form action="{{ route('sales.destroy', $sale->id) }}" method="POST"
                                                 onsubmit="return confirm('Are you sure you want to delete this order?');"
                                                 class="inline m-0 p-0">
@@ -229,6 +238,7 @@
                                             </form>
                                         </div>
                                     </td>
+
                                 </tr>
                             @endforeach
                         </tbody>
