@@ -1312,16 +1312,24 @@ Route::get('/stock-alert/export', function () {
         fclose($handle);
     }, $filename);
 })->name('stock-alert.export');
+Route::get('/profile', function () {
+    return view('profile-edit', ['user' => auth()->user()]);
+})->middleware('auth')->name('profile.edit');
+
 
 Route::post('/profile/update', function (\Illuminate\Http\Request $request) {
     $user = auth()->user();
 
     $validated = $request->validate([
         'name' => 'required|string|max:255',
+        'email' => 'required|email|max:255|unique:users,email,' . $user->id,
         'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        'current_password' => 'nullable|required_with:new_password|current_password',
+        'new_password' => 'nullable|string|min:8|confirmed',
     ]);
 
     $user->name = $validated['name'];
+    $user->email = $validated['email'];
 
     if ($request->hasFile('photo')) {
         if ($user->profile_photo_path) {
@@ -1331,10 +1339,15 @@ Route::post('/profile/update', function (\Illuminate\Http\Request $request) {
         $user->profile_photo_path = $request->file('photo')->store('profile-photos', 'public');
     }
 
+    if (!empty($validated['new_password'])) {
+        $user->password = \Illuminate\Support\Facades\Hash::make($validated['new_password']);
+    }
+
     $user->save();
 
     return back()->with('success', 'Profile updated successfully!');
 })->middleware('auth')->name('profile.update');
+
 
 Route::get('/logout', function (\Illuminate\Http\Request $request) {
     \Illuminate\Support\Facades\Auth::logout();

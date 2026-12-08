@@ -160,6 +160,13 @@
 
             <!-- DYNAMIC TAB CANVAS SLOT -->
             <main class="p-8 flex-1">
+                @if($errors->any())
+                    <div
+                        class="mb-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold px-4 py-3 rounded-xl">
+                        {{ $errors->first() }}
+                    </div>
+                @endif
+
                 @yield('content')
             </main>
         </div>
@@ -201,6 +208,25 @@
                             class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-xs text-gray-900 focus:outline-none focus:border-emerald-700">
                     </div>
 
+                    <div>
+                        <label class="block text-xs font-bold text-gray-800 mb-1">Email Address</label>
+                        <input type="email" name="email" value="{{ auth()->user()->email }}" required
+                            class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-xs text-gray-900 focus:outline-none focus:border-emerald-700">
+                    </div>
+
+                    <div class="border-t border-gray-200 pt-3 space-y-2.5">
+                        <p class="text-[11px] font-bold text-gray-700">Change Password <span
+                                class="font-normal text-gray-400">(Leave blank to keep current)</span></p>
+                        <input type="password" name="current_password" placeholder="Current Password"
+                            class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-xs text-gray-900 focus:outline-none focus:border-emerald-700">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="password" name="new_password" placeholder="New Password (min 8)"
+                                class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-xs text-gray-900 focus:outline-none focus:border-emerald-700">
+                            <input type="password" name="new_password_confirmation" placeholder="Confirm Password"
+                                class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-xs text-gray-900 focus:outline-none focus:border-emerald-700">
+                        </div>
+                    </div>
+
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" onclick="closeProfileModal()"
                             class="px-4 py-2 rounded-xl text-xs font-bold text-gray-700 bg-gray-200 hover:bg-gray-300">
@@ -214,6 +240,7 @@
                 </form>
             </div>
         </div>
+
 
         <!-- MOBILE BOTTOM NAVIGATION BAR -->
         <nav
@@ -286,21 +313,21 @@
                     }
                 });
             });
-                    function handleGlobalSearch(e, rawVal) {
-            if (e.key !== 'Enter') return;
-            e.preventDefault();
-            const q = (rawVal || '').trim();
-            if (!q) return;
+            function handleGlobalSearch(e, rawVal) {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                const q = (rawVal || '').trim();
+                if (!q) return;
 
-            const upper = q.toUpperCase();
-            if (upper.startsWith('ORD-')) {
-                window.location.href = "{{ route('sales.index') }}?search=" + encodeURIComponent(q);
-            } else if (upper.startsWith('#ON-') || upper.startsWith('GC-')) {
-                window.location.href = "{{ route('online-orders.index') }}?search=" + encodeURIComponent(q);
-            } else {
-                window.location.href = "{{ route('products.index') }}?search=" + encodeURIComponent(q);
+                const upper = q.toUpperCase();
+                if (upper.startsWith('ORD-')) {
+                    window.location.href = "{{ route('sales.index') }}?search=" + encodeURIComponent(q);
+                } else if (upper.startsWith('#ON-') || upper.startsWith('GC-')) {
+                    window.location.href = "{{ route('online-orders.index') }}?search=" + encodeURIComponent(q);
+                } else {
+                    window.location.href = "{{ route('products.index') }}?search=" + encodeURIComponent(q);
+                }
             }
-        }
 
 
         </script>
