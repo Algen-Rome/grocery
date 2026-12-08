@@ -582,5 +582,16 @@
 
             rows.forEach(row => tbody.appendChild(row));
         }
+            document.addEventListener('DOMContentLoaded', () => {
+        const urlQ = new URLSearchParams(window.location.search).get('search');
+        if (urlQ) {
+            const box = document.getElementById('productSearchInput') || document.querySelector('input[placeholder="Search orders"]');
+            if (box) {
+                box.value = urlQ;
+                box.dispatchEvent(new Event('input'));
+            }
+        }
+    });
+
     </script>
 @endsection

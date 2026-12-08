@@ -138,7 +138,7 @@
             <!-- DESKTOP HEADER RIBBON -->
             <header
                 class="hidden lg:flex bg-white border-b border-slate-100 px-8 py-5 justify-between items-center sticky top-0 z-20">
-                <input type="text" placeholder="Search..."
+                <input type="text" placeholder="Search..." onkeydown="handleGlobalSearch(event, this.value)"
                     class="rounded-full bg-slate-100 border border-transparent px-6 py-2.5 w-80 text-sm font-semibold focus:outline-none focus:bg-white focus:border-emerald-500 transition shadow-inner placeholder-slate-400" />
 
                 @auth
@@ -286,6 +286,22 @@
                     }
                 });
             });
+                    function handleGlobalSearch(e, rawVal) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const q = (rawVal || '').trim();
+            if (!q) return;
+
+            const upper = q.toUpperCase();
+            if (upper.startsWith('ORD-')) {
+                window.location.href = "{{ route('sales.index') }}?search=" + encodeURIComponent(q);
+            } else if (upper.startsWith('#ON-') || upper.startsWith('GC-')) {
+                window.location.href = "{{ route('online-orders.index') }}?search=" + encodeURIComponent(q);
+            } else {
+                window.location.href = "{{ route('products.index') }}?search=" + encodeURIComponent(q);
+            }
+        }
+
 
         </script>
     @endauth
