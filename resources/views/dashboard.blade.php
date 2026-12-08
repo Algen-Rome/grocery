@@ -9,6 +9,7 @@
     </div>
 
     <!-- 2A. Mobile Stacked KPI List (Visible on Mobile Only) -->
+    <!-- 2A. Mobile Stacked KPI List (Visible on Mobile Only) -->
     <div class="md:hidden bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100 mb-6 shadow-sm">
         <div class="flex items-center justify-between px-4 py-3.5">
             <span class="text-xs font-medium text-slate-600">Total Sales</span>
@@ -17,6 +18,12 @@
                 <span class="text-[11px] font-bold text-emerald-700">{{ $salesTrend ?? '' }}</span>
             </div>
         </div>
+        @if((auth()->user()->role ?? 'Admin') === 'Admin' && ($netProfit ?? null) !== null)
+            <div class="flex items-center justify-between px-4 py-3.5">
+                <span class="text-xs font-medium text-slate-600">Net Profit</span>
+                <span class="text-base font-extrabold text-emerald-700">₱{{ number_format($netProfit, 2) }}</span>
+            </div>
+        @endif
         <div class="flex items-center justify-between px-4 py-3.5">
             <span class="text-xs font-medium text-slate-600">Orders Today</span>
             <div class="flex items-center gap-2">
@@ -48,8 +55,12 @@
             <p class="text-[11px] {{ $salesDiffColor ?? 'text-slate-400' }} font-bold mt-1">
                 {{ $salesDiffText ?? 'No revenue changes' }}
             </p>
+            @if((auth()->user()->role ?? 'Admin') === 'Admin' && ($netProfit ?? null) !== null)
+                <p class="text-[11px] font-bold text-emerald-700 mt-1">
+                    Net Profit: ₱{{ number_format($netProfit, 2) }}
+                </p>
+            @endif
         </div>
-
         <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
             <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Orders Today</span>
             <h3 class="text-2xl font-black text-slate-800 mt-2">{{ $ordersToday ?? 0 }}</h3>

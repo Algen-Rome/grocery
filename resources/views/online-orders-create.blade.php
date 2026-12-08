@@ -101,6 +101,20 @@
                                 class="accent-[#165334] lg:accent-black w-4 h-4 lg:w-auto lg:h-auto">
                             <span>Gcash</span>
                         </label>
+                        <label class="flex items-center gap-2.5 cursor-pointer">
+                            <input type="radio" name="payment_method" value="Maya"
+                                class="accent-[#165334] lg:accent-black w-4 h-4 lg:w-auto lg:h-auto">
+                            <span>Maya</span>
+                        </label>
+
+                        <div id="payment-ref-box" class="hidden pt-2">
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1">GCash / Maya Reference
+                                No.</label>
+                            <input type="text" name="payment_reference" value="{{ old('payment_reference') }}"
+                                placeholder="Optional — match against store wallet"
+                                class="w-full bg-slate-100 lg:bg-white border border-slate-200 lg:border-gray-500 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-gray-900">
+                        </div>
+
                     </div>
                 </div>
             </div>
@@ -226,48 +240,56 @@
                 subtotal += lineTotal;
 
                 listEl.innerHTML += `
-                        <div class="bg-white lg:bg-transparent rounded-2xl lg:rounded-none border border-slate-200 lg:border-0 p-4 lg:p-0 lg:py-1 shadow-sm lg:shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs text-gray-900">
-                            <div class="flex justify-between items-start lg:block">
-                                <div>
-                                    <p class="font-extrabold lg:font-bold text-sm lg:text-xs text-slate-900">${item.name}</p>
-                                    <p class="text-[10px] text-slate-400 lg:text-gray-600 mt-0.5">₱${item.price.toLocaleString()} each</p>
+                                <div class="bg-white lg:bg-transparent rounded-2xl lg:rounded-none border border-slate-200 lg:border-0 p-4 lg:p-0 lg:py-1 shadow-sm lg:shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs text-gray-900">
+                                    <div class="flex justify-between items-start lg:block">
+                                        <div>
+                                            <p class="font-extrabold lg:font-bold text-sm lg:text-xs text-slate-900">${item.name}</p>
+                                            <p class="text-[10px] text-slate-400 lg:text-gray-600 mt-0.5">₱${item.price.toLocaleString()} each</p>
+                                        </div>
+                                        <span class="lg:hidden font-extrabold text-xs text-slate-900">₱${lineTotal.toLocaleString()}</span>
+                                    </div>
+                                    <div class="flex items-center justify-between lg:justify-end gap-4">
+                                        <span class="hidden lg:inline font-bold">₱${lineTotal.toLocaleString()}</span>
+                                        <div class="flex items-center gap-3 lg:gap-2">
+                                            <button type="button" onclick="updateQty(${index}, -1)"
+                                                style="background-color: #165334; color: #ffffff;"
+                                                class="w-12 h-7 lg:w-5 lg:h-5 rounded-lg lg:rounded-full text-xs font-bold flex items-center justify-center leading-none cursor-pointer">-</button>
+                                            <span class="w-6 lg:w-4 text-center font-extrabold lg:font-semibold">${item.quantity}</span>
+                                            <button type="button" onclick="updateQty(${index}, 1)"
+                                                style="background-color: #165334; color: #ffffff;"
+                                                class="w-12 h-7 lg:w-5 lg:h-5 rounded-lg lg:rounded-full text-xs font-bold flex items-center justify-center leading-none cursor-pointer">+</button>
+                                        </div>
+                                        <button type="button" onclick="removeItem(${index})"
+                                            class="text-red-600 hover:text-red-700 font-bold text-[11px] cursor-pointer">Delete</button>
+                                    </div>
                                 </div>
-                                <span class="lg:hidden font-extrabold text-xs text-slate-900">₱${lineTotal.toLocaleString()}</span>
-                            </div>
-                            <div class="flex items-center justify-between lg:justify-end gap-4">
-                                <span class="hidden lg:inline font-bold">₱${lineTotal.toLocaleString()}</span>
-                                <div class="flex items-center gap-3 lg:gap-2">
-                                    <button type="button" onclick="updateQty(${index}, -1)"
-                                        style="background-color: #165334; color: #ffffff;"
-                                        class="w-12 h-7 lg:w-5 lg:h-5 rounded-lg lg:rounded-full text-xs font-bold flex items-center justify-center leading-none cursor-pointer">-</button>
-                                    <span class="w-6 lg:w-4 text-center font-extrabold lg:font-semibold">${item.quantity}</span>
-                                    <button type="button" onclick="updateQty(${index}, 1)"
-                                        style="background-color: #165334; color: #ffffff;"
-                                        class="w-12 h-7 lg:w-5 lg:h-5 rounded-lg lg:rounded-full text-xs font-bold flex items-center justify-center leading-none cursor-pointer">+</button>
-                                </div>
-                                <button type="button" onclick="removeItem(${index})"
-                                    class="text-red-600 hover:text-red-700 font-bold text-[11px] cursor-pointer">Delete</button>
-                            </div>
-                        </div>
-                    `;
+                            `;
 
                 summaryEl.innerHTML += `
-                        <div class="flex justify-between items-center">
-                            <span class="font-semibold text-slate-700">${item.name}</span>
-                            <div class="flex items-center gap-6">
-                                <span class="text-slate-500">x${item.quantity}</span>
-                                <span class="font-bold text-slate-900">₱${lineTotal.toLocaleString()}</span>
-                            </div>
-                        </div>
-                    `;
+                                <div class="flex justify-between items-center">
+                                    <span class="font-semibold text-slate-700">${item.name}</span>
+                                    <div class="flex items-center gap-6">
+                                        <span class="text-slate-500">x${item.quantity}</span>
+                                        <span class="font-bold text-slate-900">₱${lineTotal.toLocaleString()}</span>
+                                    </div>
+                                </div>
+                            `;
 
                 hiddenEl.innerHTML += `
-                        <input type="hidden" name="items[${index}][product_id]" value="${item.id}">
-                        <input type="hidden" name="items[${index}][quantity]" value="${item.quantity}">
-                    `;
+                                <input type="hidden" name="items[${index}][product_id]" value="${item.id}">
+                                <input type="hidden" name="items[${index}][quantity]" value="${item.quantity}">
+                            `;
             });
 
             subtotalEl.textContent = '₱' + subtotal.toLocaleString();
         }
+        const refBox = document.getElementById('payment-ref-box');
+        const syncRefBox = () => {
+            const picked = document.querySelector('input[name="payment_method"]:checked')?.value;
+            refBox.classList.toggle('hidden', !['Gcash', 'Maya'].includes(picked));
+        };
+        document.querySelectorAll('input[name="payment_method"]').forEach(r => r.addEventListener('change', syncRefBox));
+        syncRefBox();
+
     </script>
 @endsection

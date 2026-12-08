@@ -113,6 +113,26 @@ Route::get('/dashboard', function () {
         $percentage = ($data['sales'] / $maxDaySales) * 100;
         $chartData[$key]['height'] = $data['sales'] > 0 ? max($percentage, 12) : 5; // minimum visibility height
     }
+    $netProfit = null;
+    if ((auth()->user()->role ?? 'Admin') === 'Admin') {
+        $costMap = \App\Models\Product::pluck('cost_price', 'id');
+        $netProfit = 0;
+
+        foreach (\App\Models\Order::where('status', 'Completed')->get(['items']) as $completed) {
+            $items = is_array($completed->items)
+                ? $completed->items
+                : json_decode($completed->items ?? '[]', true);
+
+            foreach ($items ?? [] as $item) {
+                $qty = intval($item['quantity'] ?? 1);
+                $sell = floatval($item['price'] ?? 0);
+                $cost = isset($item['cost_price'])
+                    ? floatval($item['cost_price'])
+                    : floatval($costMap[$item['id'] ?? 0] ?? 0);
+                $netProfit += ($sell - $cost) * $qty;
+            }
+        }
+    }
 
     // 10. Bind variables cleanly to the view context array
 
@@ -131,6 +151,7 @@ Route::get('/dashboard', function () {
         'topProducts' => $topProducts,
         'orders' => $orders,
         'chartData' => $chartData, // 👈 Passing real daily graph data arrays here
+        'netProfit' => $netProfit,
     ]);
 })->name('dashboard');
 
@@ -168,12 +189,13 @@ Route::post('/products/{id}/update', function (\Illuminate\Http\Request $request
         'name' => 'required|string|max:255',
         'category' => 'nullable|string|max:100',
         'price' => 'required|numeric|min:0',
+        'cost_price' => 'nullable|numeric|min:0',
         'stock_count' => 'required|integer|min:0',
         'reorder_level' => 'required|integer|min:0',
         'expiry_date' => 'nullable|date',
     ]);
 
-    DB::table('products')->where('id', $id)->update([
+    $data = [
         'name' => $validated['name'],
         'category' => $validated['category'] ?? 'General',
         'price' => $validated['price'],
@@ -181,10 +203,17 @@ Route::post('/products/{id}/update', function (\Illuminate\Http\Request $request
         'reorder_level' => $validated['reorder_level'],
         'expiry_date' => $resolveExpiryDate($validated['expiry_date'] ?? null, $validated['category'] ?? null),
         'updated_at' => now(),
-    ]);
+    ];
+
+    if ((auth()->user()->role ?? 'Admin') === 'Admin') {
+        $data['cost_price'] = floatval($validated['cost_price'] ?? 0);
+    }
+
+    DB::table('products')->where('id', $id)->update($data);
 
     return redirect()->route('products.index')->with('success', 'Product inventory records updated successfully!');
 })->name('products.update');
+
 
 Route::post('/products', function (\Illuminate\Http\Request $request) use ($resolveExpiryDate) {
     $validated = $request->validate([
@@ -366,8 +395,7 @@ Route::post('/sales/store', function (Illuminate\Http\Request $request) {
         $orderNumber = 'ORD-' . strtoupper(substr(uniqid(), 7));
         $itemsPayload = [];
 
-        // 2. 🌟 MULTI-ITEM ARRAY PARSING PIPELINE
-        // Read form arrays (Ensure your HTML form inputs use names like product_id[], quantity[])
+        // 2. MULTI-ITEM ARRAY PARSING PIPELINE
         if ($request->has('product_id') && is_array($request->product_id)) {
             foreach ($request->product_id as $index => $prodId) {
                 $qty = intval($request->quantity[$index] ?? 1);
@@ -380,16 +408,16 @@ Route::post('/sales/store', function (Illuminate\Http\Request $request) {
                             'id' => $product->id,
                             'name' => $product->name,
                             'quantity' => $qty,
-                            'price' => floatval($product->price) // or custom price fields if present
+                            'price' => floatval($product->price),
+                            'cost_price' => floatval($product->cost_price ?? 0),
                         ];
 
-                        // 3. Deduct stock levels dynamically inside loop cycle execution
                         $product->decrement('stock_count', $qty);
                     }
                 }
             }
         }
-        // Fallback backward compatibility tracker if raw single item parameters are sent
+        // Fallback backward compatibility if raw single item parameters are sent
         elseif ($request->filled('product_id')) {
             $product = \App\Models\Product::find($request->product_id);
             if ($product) {
@@ -398,13 +426,14 @@ Route::post('/sales/store', function (Illuminate\Http\Request $request) {
                     'id' => $product->id,
                     'name' => $product->name,
                     'quantity' => $qty,
-                    'price' => floatval($request->total_amount)
+                    'price' => floatval($product->price),
+                    'cost_price' => floatval($product->cost_price ?? 0),
                 ];
                 $product->decrement('stock_count', $qty);
             }
         }
 
-        // 4. Create the final structural Order row document layer
+        // 4. Create the final Order row
         \App\Models\Order::create([
             'customer_name' => $request->customer_name,
             'customer_phone' => $request->customer_phone ?? 'N/A',
@@ -414,25 +443,15 @@ Route::post('/sales/store', function (Illuminate\Http\Request $request) {
             'order_number' => $orderNumber,
             'items' => $itemsPayload,
         ]);
+
         if (auth()->check()) {
             auth()->user()->increment('spend_amount', floatval($request->total_amount));
         }
-
-
     });
 
     return redirect('/sales-ledger')->with('success', 'Multi-item sale created and stock decremented successfully!');
 })->name('sales.store');
 
-Route::get('/sales/{order}/receipt', function (\App\Models\Order $order) {
-    $setting = \App\Models\Setting::first();
-    $vatRate = floatval($setting->vat_rate ?? 12);
-    $totalAmount = floatval($order->total_amount ?? 0);
-    $vatableSales = $vatRate > 0 ? $totalAmount / (1 + ($vatRate / 100)) : $totalAmount;
-    $vatAmount = $totalAmount - $vatableSales;
-
-    return view('receipt', compact('order', 'setting', 'vatRate', 'totalAmount', 'vatableSales', 'vatAmount'));
-})->name('sales.receipt');
 
 
 // Fetches detailed item attributes for an order transaction log to display in a modal overlay
@@ -1015,13 +1034,20 @@ Route::post('/online-orders', function (\Illuminate\Http\Request $request) {
         'contact_number' => 'required|string|max:50',
         'delivery_address' => 'nullable|string|max:500',
         'order_type' => 'required|in:Delivery,Pick Up',
-        'payment_method' => 'required|in:Cash on Delivery,Cash on Pick Up,Gcash',
+        'payment_method' => 'required|in:Cash on Delivery,Cash on Pick Up,Gcash,Maya',
+        'payment_reference' => 'nullable|string|max:100',
         'items' => 'required|array|min:1',
         'items.*.product_id' => 'required|exists:products,id',
         'items.*.quantity' => 'required|integer|min:1',
     ]);
 
-    \Illuminate\Support\Facades\DB::transaction(function () use ($validated) {
+    $ref = in_array($validated['payment_method'], ['Gcash', 'Maya'], true)
+        ? trim((string) ($validated['payment_reference'] ?? ''))
+        : '';
+
+    $duplicateRef = $ref !== '' && \App\Models\OnlineOrder::where('payment_reference', $ref)->exists();
+
+    \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $ref) {
         $subtotal = 0;
         $lineItems = [];
 
@@ -1051,6 +1077,7 @@ Route::post('/online-orders', function (\Illuminate\Http\Request $request) {
             'delivery_address' => $validated['delivery_address'] ?? null,
             'order_type' => $validated['order_type'],
             'payment_method' => $validated['payment_method'],
+            'payment_reference' => $ref !== '' ? $ref : null,
             'subtotal' => $subtotal,
             'status' => 'New',
         ]);
@@ -1060,14 +1087,23 @@ Route::post('/online-orders', function (\Illuminate\Http\Request $request) {
         }
     });
 
-    return redirect()->route('online-orders.index')->with('success', 'Customer order placed successfully!');
+    $msg = $duplicateRef
+        ? 'Order saved, but that payment reference was already used on another order.'
+        : 'Online order created.';
+
+    return redirect()->route('online-orders.index')->with('success', $msg);
 })->name('online-orders.store');
+
 
 // Order Details - View Page
 Route::get('/online-orders/{order}', function (\App\Models\OnlineOrder $order) {
     $order->load('items');
 
-    return view('online-orders-show', compact('order'));
+    $refUsedCount = $order->payment_reference
+        ? \App\Models\OnlineOrder::where('payment_reference', $order->payment_reference)->count()
+        : 0;
+
+    return view('online-orders-show', compact('order', 'refUsedCount'));
 })->name('online-orders.show');
 
 // 4. Update Order Status

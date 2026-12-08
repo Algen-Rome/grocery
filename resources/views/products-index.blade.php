@@ -68,6 +68,15 @@
                             <p class="text-gray-400 text-[10px] mt-1 font-medium">You will get automatic item warnings when
                                 stock counts fall to or below this level.</p>
                         </div>
+                        @if((auth()->user()->role ?? 'Admin') === 'Admin')
+                            <div>
+                                <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Cost
+                                    Price (₱, Owner only)</label>
+                                <input type="number" id="store_cost_price" step="0.01" min="0" value="0" placeholder="0.00"
+                                    class="w-full border border-gray-200 rounded-lg p-2.5 text-xs text-gray-800 bg-white focus:outline-none focus:border-emerald-500 transition">
+                            </div>
+                        @endif
+
 
                         <button type="button" onclick="submitNewProductDirectly()"
                             class="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-lg transition text-center block border-0 cursor-pointer text-xs uppercase tracking-wider shadow-sm">
@@ -371,6 +380,21 @@
                         class="w-full border border-gray-200 rounded-xl p-3 text-xs text-black bg-gray-50 shadow-inner focus:outline-none focus:border-emerald-500">
                 </div>
 
+                <div>
+                    <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Category</label>
+                    <input type="text" id="edit_category" name="category" value="General"
+                        class="w-full border border-gray-200 rounded-xl p-3 text-xs text-black bg-gray-50 shadow-inner focus:outline-none focus:border-emerald-500">
+                </div>
+
+                @if((auth()->user()->role ?? 'Admin') === 'Admin')
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Cost Price (₱,
+                            Owner only)</label>
+                        <input type="number" step="0.01" min="0" id="edit_cost_price" name="cost_price" value="0"
+                            class="w-full border border-gray-200 rounded-xl p-3 text-xs text-black bg-gray-50 shadow-inner focus:outline-none focus:border-emerald-500">
+                    </div>
+                @endif
+
                 <button type="submit" onclick="event.stopPropagation();"
                     class="w-full py-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl transition text-center border-0 cursor-pointer shadow-md mt-4 text-xs uppercase tracking-wider">
                     Update Product Parameters
@@ -378,6 +402,7 @@
             </form>
         </div>
     </div>
+
 
     <!-- ADJUST STOCK LEVEL FLOATING OVERLAY MODAL -->
     <div id="adjustStockModal"
@@ -473,21 +498,23 @@
             formData.append('price', priceVal);
             formData.append('stock_count', stockVal);
             formData.append('reorder_level', reorderVal);
+            cost_price: document.getElementById('store_cost_price')?.value ?? 0,
 
-            fetch('/products', {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            })
-                .then(response => {
-                    window.location.reload();
+
+                fetch('/products', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
                 })
-                .catch(error => {
-                    console.error('Error:', error);
-                    alert('Failed to insert new inventory item entry securely.');
-                });
+                    .then(response => {
+                        window.location.reload();
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert('Failed to insert new inventory item entry securely.');
+                    });
         }
 
         function filterProductsTable() {

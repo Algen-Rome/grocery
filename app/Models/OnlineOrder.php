@@ -15,6 +15,7 @@ class OnlineOrder extends Model
         'payment_method',
         'subtotal',
         'status',
+        'payment_reference',
     ];
 
     public function items()
