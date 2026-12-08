@@ -17,21 +17,29 @@
 
                 <!-- 2x2 Filter Grid -->
                 <div class="grid grid-cols-2 gap-3">
-                    <select
+                    <select data-sales-filter="date" onchange="filterSalesRows(null, this)"
                         class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-600 focus:outline-none focus:border-[#165334]">
-                        <option>Date Range</option>
+                        <option value="">Date Range (All)</option>
+                        <option value="today">Today</option>
+                        <option value="week">Last 7 Days</option>
+                        <option value="month">This Month</option>
                     </select>
-                    <select
+                    <select data-sales-filter="amount" onchange="filterSalesRows(null, this)"
                         class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-600 focus:outline-none focus:border-[#165334]">
-                        <option>Category</option>
+                        <option value="">Amount Range</option>
+                        <option value="under100">Under ₱100</option>
+                        <option value="100to500">₱100 – ₱500</option>
+                        <option value="over500">Over ₱500</option>
                     </select>
-                    <select
+                    <select data-sales-filter="status" onchange="filterSalesRows(null, this)"
                         class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-600 focus:outline-none focus:border-[#165334]">
-                        <option>Status</option>
+                        <option value="">Status (All)</option>
+                        <option value="completed">Completed</option>
+                        <option value="pending">Pending</option>
+                        <option value="cancelled">Cancelled</option>
                     </select>
                     <input type="text" placeholder="Search orders" oninput="filterSalesRows(this.value)"
                         class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#165334]" />
-
                 </div>
 
                 <!-- 3 Horizontal KPI Cards -->
@@ -60,22 +68,30 @@
             <div
                 class="hidden lg:flex bg-white border border-gray-100 rounded-2xl p-4 flex-col xl:flex-row justify-between items-stretch xl:items-center gap-4 mb-6 shadow-sm">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 flex-1">
-                    <select
-                        class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs font-bold text-gray-400 focus:outline-none focus:border-emerald-500">
-                        <option>Date Range</option>
+                    <select data-sales-filter="date" onchange="filterSalesRows(null, this)"
+                        class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs font-bold text-gray-600 focus:outline-none focus:border-emerald-500">
+                        <option value="">Date Range (All)</option>
+                        <option value="today">Today</option>
+                        <option value="week">Last 7 Days</option>
+                        <option value="month">This Month</option>
                     </select>
-                    <select
-                        class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs font-bold text-gray-400 focus:outline-none focus:border-emerald-500">
-                        <option>Category</option>
+                    <select data-sales-filter="amount" onchange="filterSalesRows(null, this)"
+                        class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs font-bold text-gray-600 focus:outline-none focus:border-emerald-500">
+                        <option value="">Amount Range</option>
+                        <option value="under100">Under ₱100</option>
+                        <option value="100to500">₱100 – ₱500</option>
+                        <option value="over500">Over ₱500</option>
                     </select>
-                    <select
-                        class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs font-bold text-gray-400 focus:outline-none focus:border-emerald-500">
-                        <option>Status</option>
+                    <select data-sales-filter="status" onchange="filterSalesRows(null, this)"
+                        class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs font-bold text-gray-600 focus:outline-none focus:border-emerald-500">
+                        <option value="">Status (All)</option>
+                        <option value="completed">Completed</option>
+                        <option value="pending">Pending</option>
+                        <option value="cancelled">Cancelled</option>
                     </select>
                     <input type="text" placeholder="Search orders" oninput="filterSalesRows(this.value)"
                         class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#165334]" />
                 </div>
-
                 <div class="flex items-center justify-end">
                     <a href="{{ route('sales.create') }}"
                         class="flex justify-center items-center bg-emerald-800 text-white font-black text-sm px-6 py-3 rounded-xl hover:bg-emerald-900 transition tracking-wide shadow-sm whitespace-nowrap w-full sm:w-auto">
@@ -116,8 +132,12 @@
                 <!-- Mobile Stacked Order Cards (Matches Mockup) -->
                 <div class="lg:hidden space-y-3">
                     @forelse($orders as $sale)
-                        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 text-xs shadow-sm">
+                        <div data-date="{{ $sale->created_at ? \Carbon\Carbon::parse($sale->created_at)->format('Y-m-d') : '' }}"
+                            data-total="{{ floatval($sale->total_amount ?? 0) }}"
+                            data-status="{{ strtolower($sale->status ?? 'pending') }}"
+                            class="sale-card bg-white rounded-2xl border border-slate-200 p-4 space-y-2 text-xs shadow-sm">
                             <p class="font-bold text-slate-900 text-sm">{{ $sale->order_number ?? '#' . $sale->id }}</p>
+
                             <p class="font-medium text-slate-700 pb-1">{{ $sale->customer_name }}</p>
 
                             <div class="flex justify-between items-center">
@@ -184,7 +204,11 @@
                         </thead>
                         <tbody class="divide-y divide-gray-100">
                             @foreach($orders as $sale)
-                                <tr class="hover:bg-slate-50/50 transition text-sm font-semibold text-gray-700">
+                                <tr data-date="{{ $sale->created_at ? \Carbon\Carbon::parse($sale->created_at)->format('Y-m-d') : '' }}"
+                                    data-total="{{ floatval($sale->total_amount ?? 0) }}"
+                                    data-status="{{ strtolower($sale->status ?? 'pending') }}"
+                                    class="hover:bg-slate-50/50 transition text-sm font-semibold text-gray-700">
+
                                     <td class="py-3.5 px-4 text-gray-400">
                                         {{ $sale->order_number ?? '#' . $sale->id }}
                                     </td>
@@ -307,101 +331,57 @@
 @endsection
 
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const modal = document.getElementById('order-details-modal');
-            const closeBtn = document.getElementById('close-modal-btn');
-            const itemsRows = document.getElementById('modal-items-rows');
+        let salesSearchTimer = null;
 
-            // Attach ajax loaders to every row line item view action button
-            document.querySelectorAll('.trigger-view-modal-btn').forEach(btn => {
-                btn.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    const orderId = this.getAttribute('data-id');
-
-                    // Trigger secure background async fetch query lookup metrics
-                    fetch(`/sales/${orderId}/json`)
-                        .then(res => res.json())
-                        .then(data => {
-                            if (data.error) return alert(data.error);
-
-                            // Map string variables cleanly onto DOM receipt elements variables
-                            document.getElementById('modal-order-id').innerText = '#' + data.order_id;
-                            document.getElementById('modal-order-date').innerText = data.date;
-                            document.getElementById('modal-customer').innerText = data.customer_name;
-                            document.getElementById('modal-total-amt').innerText = '₱' + data.total_amount;
-
-                            // Render status badges with proper coloring layout matching contextual parameters
-                            const statusEl = document.getElementById('modal-status');
-                            statusEl.innerText = data.status.toUpperCase();
-
-                            // 🌟 Inside your fetch().then(data => { ... }) loop block, replace 'const statusEl...' with this:
-                            statusEl.className =
-                                'text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wide text-center';
-
-                            const normalizedStatus = data.status.toLowerCase();
-                            if (normalizedStatus === 'completed' || normalizedStatus === 'paid') {
-                                statusEl.classList.add('bg-emerald-100', 'text-emerald-800');
-                            } else if (normalizedStatus === 'pending') {
-                                statusEl.classList.add('bg-amber-100', 'text-amber-800');
-                            } else if (normalizedStatus === 'refunded') {
-                                statusEl.classList.add('bg-gray-200', 'text-gray-600');
-                            } else {
-                                statusEl.classList.add('bg-sky-100', 'text-sky-800');
-                            }
-
-                            itemsRows.innerHTML = ''; // wipe loading structures clean
-
-                            // Loop through the purchases list
-                            data.items.forEach(item => {
-                                const tr = document.createElement('tr');
-                                tr.className = "hover:bg-slate-50/40 transition font-medium text-gray-700";
-                                tr.innerHTML = `
-                                <td class="py-2.5 px-4 font-bold text-gray-900">${item.name}</td>
-                                <td class="py-2.5 px-4 text-center font-bold text-gray-400">${item.qty}</td>
-                                <td class="py-2.5 px-4 text-right font-black text-gray-900">₱${parseFloat(item.price * item.qty).toFixed(2)}</td>
-                            `;
-                                itemsRows.appendChild(tr);
-                            });
-
-                            // Transition active state visibility layer classes on screen
-                            modal.classList.remove('hidden');
-                            modal.classList.add('flex');
-                        })
-                        .catch(() => alert('Could not parse transaction telemetry logs details.'));
-                });
-            });
-
-            // Close buttons behaviors triggers handlers
-            if (closeBtn) {
-                closeBtn.addEventListener('click', () => {
-                    modal.classList.add('hidden');
-                    modal.classList.remove('flex');
+        function filterSalesRows(rawQuery = null, changedSelect = null) {
+            if (changedSelect) {
+                const key = changedSelect.getAttribute('data-sales-filter');
+                document.querySelectorAll(`[data-sales-filter="${key}"]`).forEach(el => {
+                    el.value = changedSelect.value;
                 });
             }
 
-            window.addEventListener('click', (e) => {
-                if (e.target === modal) {
-                    modal.classList.add('hidden');
-                    modal.classList.remove('flex');
-                }
-            });
-        });
-        let salesSearchTimer = null;
-
-        function filterSalesRows(rawQuery) {
             clearTimeout(salesSearchTimer);
             salesSearchTimer = setTimeout(() => {
-                const q = (rawQuery || '').toLowerCase().trim();
+                if (rawQuery !== null) {
+                    document.querySelectorAll('input[placeholder="Search orders"]').forEach(el => {
+                        if (el.value !== rawQuery) el.value = rawQuery;
+                    });
+                }
 
-                // Keep mobile and desktop search boxes in sync
-                document.querySelectorAll('input[placeholder="Search orders"]').forEach(el => {
-                    if (el.value !== rawQuery) el.value = rawQuery;
-                });
+                const q = (document.querySelector('input[placeholder="Search orders"]')?.value || '').toLowerCase().trim();
+                const dateFilter = document.querySelector('[data-sales-filter="date"]')?.value || '';
+                const amountFilter = document.querySelector('[data-sales-filter="amount"]')?.value || '';
+                const statusFilter = document.querySelector('[data-sales-filter="status"]')?.value || '';
 
-                // Filter desktop table rows and mobile order cards
+                const now = new Date();
+                const todayStr = now.getFullYear() + '-' +
+                    String(now.getMonth() + 1).padStart(2, '0') + '-' +
+                    String(now.getDate()).padStart(2, '0');
+                const weekAgo = new Date(now);
+                weekAgo.setDate(now.getDate() - 7);
+                const monthPrefix = todayStr.slice(0, 7);
+
                 document.querySelectorAll('tbody tr, .sale-card').forEach(row => {
                     const text = row.textContent.toLowerCase();
-                    row.style.display = text.includes(q) ? '' : 'none';
+                    const rowDate = row.getAttribute('data-date') || '';
+                    const rowTotal = parseFloat(row.getAttribute('data-total') || '0');
+                    const rowStatus = (row.getAttribute('data-status') || '').toLowerCase();
+
+                    const matchesSearch = !q || text.includes(q);
+                    const matchesStatus = !statusFilter || rowStatus === statusFilter;
+
+                    let matchesDate = true;
+                    if (dateFilter === 'today') matchesDate = rowDate === todayStr;
+                    else if (dateFilter === 'week') matchesDate = rowDate && new Date(rowDate + 'T00:00:00') >= weekAgo;
+                    else if (dateFilter === 'month') matchesDate = rowDate.startsWith(monthPrefix);
+
+                    let matchesAmount = true;
+                    if (amountFilter === 'under100') matchesAmount = rowTotal < 100;
+                    else if (amountFilter === '100to500') matchesAmount = rowTotal >= 100 && rowTotal <= 500;
+                    else if (amountFilter === 'over500') matchesAmount = rowTotal > 500;
+
+                    row.style.display = (matchesSearch && matchesStatus && matchesDate && matchesAmount) ? '' : 'none';
                 });
             }, 180);
         }
