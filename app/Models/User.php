@@ -23,7 +23,8 @@ class User extends Authenticatable
         'password',
         'role',
         'spend_amount',
-        'is_archived'
+        'is_archived',
+        'phone',
     ];
 
     /**

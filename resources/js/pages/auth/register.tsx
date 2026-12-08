@@ -1,20 +1,26 @@
 import { Head, useForm, Link } from '@inertiajs/react';
-import { FormEventHandler, ChangeEvent } from 'react';
+import { FormEventHandler, ChangeEvent, useState } from 'react';
 
 interface RegisterForm {
     name: string;
     email: string;
+    phone: string;
     password: string;
     password_confirmation: string;
+    terms: boolean;
     [key: string]: string | boolean;
 }
 
 export default function Register() {
+    const [showTermsModal, setShowTermsModal] = useState(false);
+
     const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
         name: '',
         email: '',
+        phone: '',
         password: '',
         password_confirmation: '',
+        terms: false,
     });
 
     const submit: FormEventHandler = (e) => {
@@ -84,6 +90,27 @@ export default function Register() {
                             )}
                         </div>
 
+                        {/* Phone Number Field Input */}
+                        <div>
+                            <label htmlFor="phone" className="block text-xs font-bold text-gray-800 mb-1">
+                                Phone Number
+                            </label>
+                            <input
+                                id="phone"
+                                type="tel"
+                                name="phone"
+                                placeholder="e.g. 0917 123 4567"
+                                value={data.phone}
+                                className="w-full bg-gray-100 border-none rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1b5335]"
+                                autoComplete="tel"
+                                onChange={(e: ChangeEvent<HTMLInputElement>) => setData('phone', e.target.value)}
+                                required
+                            />
+                            {errors.phone && (
+                                <p className="mt-1 text-xs text-red-500 font-semibold">{errors.phone}</p>
+                            )}
+                        </div>
+
                         {/* Password Field Input */}
                         <div>
                             <label htmlFor="password" className="block text-xs font-bold text-gray-800 mb-1">
@@ -125,15 +152,29 @@ export default function Register() {
                         </div>
 
                         {/* Terms Agreement Checkbox */}
-                        <div className="text-[11px] font-semibold text-gray-400 pt-1">
-                            <label className="flex items-center space-x-1.5 cursor-pointer">
+                        <div className="text-[11px] font-semibold text-gray-500 pt-1">
+                            <label className="flex items-center space-x-2 cursor-pointer select-none">
                                 <input
                                     type="checkbox"
+                                    checked={data.terms}
+                                    onChange={(e: ChangeEvent<HTMLInputElement>) => setData('terms', e.target.checked)}
                                     required
-                                    className="accent-[#1b5335] rounded"
+                                    className="accent-[#1b5335] rounded w-3.5 h-3.5"
                                 />
-                                <span>I agree with the Terms and Privacy Policy</span>
+                                <span>
+                                    I agree with the{' '}
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowTermsModal(true)}
+                                        className="text-[#1b5335] font-bold underline hover:opacity-80 bg-transparent border-0 p-0 cursor-pointer"
+                                    >
+                                        Terms and Privacy Policy
+                                    </button>
+                                </span>
                             </label>
+                            {errors.terms && (
+                                <p className="mt-1 text-xs text-red-500 font-semibold">{errors.terms}</p>
+                            )}
                         </div>
                     </div>
 
@@ -156,6 +197,59 @@ export default function Register() {
                     </div>
                 </form>
             </div>
+
+            {/* Terms & Privacy Policy Modal */}
+            {showTermsModal && (
+                <div className="fixed inset-0 z-[10000] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-left">
+                        <div className="flex justify-between items-center border-b border-gray-100 pb-3">
+                            <h3 className="text-sm font-extrabold text-gray-900">Terms & Privacy Policy</h3>
+                            <button
+                                type="button"
+                                onClick={() => setShowTermsModal(false)}
+                                className="text-gray-400 hover:text-gray-700 font-bold bg-transparent border-0 cursor-pointer"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <div className="max-h-64 overflow-y-auto space-y-3 text-xs text-gray-600 leading-relaxed pr-1">
+                            <p className="font-bold text-gray-800">1. Authorized Store Use Only</p>
+                            <p>
+                                This Grocery POS & Inventory Management System is strictly for authorized store owners
+                                and staff. You are responsible for keeping your account credentials confidential and
+                                logging out at the end of your shift.
+                            </p>
+
+                            <p className="font-bold text-gray-800">2. Sales & Inventory Accountability</p>
+                            <p>
+                                All counter sales, e-wallet order updates, and inventory adjustments are logged under
+                                your account for shift audit and stock reconciliation.
+                            </p>
+
+                            <p className="font-bold text-gray-800">3. Data Privacy</p>
+                            <p>
+                                Your full name, email address, phone number, and optional profile photo are stored
+                                securely in the store database solely for staff identification and store operations.
+                                Personal details are never shared with third parties.
+                            </p>
+                        </div>
+
+                        <div className="pt-2 flex justify-end">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setData('terms', true);
+                                    setShowTermsModal(false);
+                                }}
+                                className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1b5335] hover:bg-[#154129] cursor-pointer"
+                            >
+                                I Understand & Agree
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
