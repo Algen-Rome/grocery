@@ -157,7 +157,7 @@
                     <option value="stock-asc">Stock (Low-High)</option>
                 </select>
 
-                <input type="text" id="productSearchInput" oninput="filterProductsTable()" placeholder="Search orders"
+                <input type="text" id="productSearchInput" oninput="filterProductsTable()" placeholder="Search products"
                     class="bg-white lg:bg-gray-200 border border-slate-200 lg:border-transparent rounded-xl lg:rounded-md p-3 text-xs font-bold text-gray-800 placeholder-gray-400 focus:outline-none focus:bg-white focus:border-gray-300" />
             </div>
 
@@ -481,7 +481,10 @@
             document.getElementById('adjustStockModal').classList.add('hidden');
         }
 
+        let isSubmittingNewProduct = false;
         function submitNewProductDirectly() {
+            if (isSubmittingNewProduct) return;
+
             let nameVal = document.getElementById('store_name').value;
             let priceVal = document.getElementById('store_price').value;
             let stockVal = document.getElementById('store_stock_count').value;
@@ -492,49 +495,66 @@
                 return;
             }
 
+            isSubmittingNewProduct = true;
+            const saveBtn = document.querySelector('#addProductModal button[onclick="submitNewProductDirectly()"]');
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = 'Saving...';
+                saveBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            }
+
             let formData = new FormData();
             formData.append('_token', '{{ csrf_token() }}');
             formData.append('name', nameVal);
             formData.append('price', priceVal);
+            formData.append('cost_price', document.getElementById('store_cost_price')?.value ?? 0);
             formData.append('stock_count', stockVal);
             formData.append('reorder_level', reorderVal);
-            cost_price: document.getElementById('store_cost_price')?.value ?? 0,
 
-
-                fetch('/products', {
-                    method: 'POST',
-                    body: formData,
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
+            fetch('/products', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+                .then(response => {
+                    window.location.reload();
                 })
-                    .then(response => {
-                        window.location.reload();
-                    })
-                    .catch(error => {
-                        console.error('Error:', error);
-                        alert('Failed to insert new inventory item entry securely.');
-                    });
+                .catch(error => {
+                    isSubmittingNewProduct = false;
+                    if (saveBtn) {
+                        saveBtn.disabled = false;
+                        saveBtn.textContent = 'Save Product to Inventory';
+                        saveBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+                    }
+                    console.error('Error:', error);
+                    alert('Failed to insert new inventory item entry securely.');
+                });
         }
 
+        let productSearchTimer = null;
         function filterProductsTable() {
-            const searchQuery = (document.getElementById('productSearchInput')?.value || '').toLowerCase().trim();
-            const selectedCategory = document.getElementById('categoryFilter')?.value || '';
-            const selectedStatus = document.getElementById('stockStatusFilter')?.value || '';
+            clearTimeout(productSearchTimer);
+            productSearchTimer = setTimeout(() => {
+                const searchQuery = (document.getElementById('productSearchInput')?.value || '').toLowerCase().trim();
+                const selectedCategory = document.getElementById('categoryFilter')?.value || '';
+                const selectedStatus = document.getElementById('stockStatusFilter')?.value || '';
 
-            const rows = document.querySelectorAll('.product-row');
+                const rows = document.querySelectorAll('.product-row');
 
-            rows.forEach(row => {
-                const name = row.getAttribute('data-name') || '';
-                const category = row.getAttribute('data-category') || '';
-                const status = row.getAttribute('data-status') || '';
+                rows.forEach(row => {
+                    const name = row.getAttribute('data-name') || '';
+                    const category = row.getAttribute('data-category') || '';
+                    const status = row.getAttribute('data-status') || '';
 
-                const matchesSearch = name.includes(searchQuery);
-                const matchesCategory = !selectedCategory || category === selectedCategory;
-                const matchesStatus = !selectedStatus || status === selectedStatus;
+                    const matchesSearch = name.includes(searchQuery);
+                    const matchesCategory = !selectedCategory || category === selectedCategory;
+                    const matchesStatus = !selectedStatus || status === selectedStatus;
 
-                row.style.display = (matchesSearch && matchesCategory && matchesStatus) ? '' : 'none';
-            });
+                    row.style.display = (matchesSearch && matchesCategory && matchesStatus) ? '' : 'none';
+                });
+            }, 180);
         }
 
         function sortProductsTable() {

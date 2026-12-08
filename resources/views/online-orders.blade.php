@@ -51,8 +51,10 @@
                 <option value="Cancelled" {{ request('status') === 'Cancelled' ? 'selected' : '' }}>Cancelled</option>
             </select>
 
-            <input type="text" name="search" value="{{ request('search') }}" placeholder="Search orders"
+            <input type="text" id="onlineOrdersSearchInput" name="search" value="{{ request('search') }}"
+                placeholder="Search orders" oninput="debouncedOnlineSearch(this)"
                 class="bg-white lg:bg-[#d9dbdb] border border-slate-200 lg:border-0 text-slate-700 lg:text-gray-800 placeholder-slate-400 lg:placeholder-gray-700 text-xs font-semibold lg:font-medium rounded-xl lg:rounded-lg px-3.5 lg:px-4 py-3 focus:outline-none">
+
         </form>
         {{-- 3 Summary KPI Cards (Single Card with Rows on Mobile, 3 Cards on Desktop) --}}
         <div
@@ -239,6 +241,25 @@
                     modal.classList.remove('flex');
                 }
             }
+            let onlineSearchTimer = null;
+
+            function debouncedOnlineSearch(inputEl) {
+                clearTimeout(onlineSearchTimer);
+                onlineSearchTimer = setTimeout(() => {
+                    if (inputEl && inputEl.form) {
+                        inputEl.form.submit();
+                    }
+                }, 350);
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                const searchInput = document.getElementById('onlineOrdersSearchInput');
+                if (searchInput && searchInput.value.length > 0) {
+                    searchInput.focus();
+                    const len = searchInput.value.length;
+                    searchInput.setSelectionRange(len, len);
+                }
+            });
         </script>
     </div>
 @endsection

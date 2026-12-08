@@ -29,8 +29,9 @@
                         class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-600 focus:outline-none focus:border-[#165334]">
                         <option>Status</option>
                     </select>
-                    <input type="text" placeholder="Search orders"
+                    <input type="text" placeholder="Search orders" oninput="filterSalesRows(this.value)"
                         class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#165334]" />
+
                 </div>
 
                 <!-- 3 Horizontal KPI Cards -->
@@ -71,8 +72,8 @@
                         class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs font-bold text-gray-400 focus:outline-none focus:border-emerald-500">
                         <option>Status</option>
                     </select>
-                    <input type="text" placeholder="Search orders"
-                        class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs font-bold text-gray-400 placeholder-gray-400 focus:outline-none focus:border-emerald-500" />
+                    <input type="text" placeholder="Search orders" oninput="filterSalesRows(this.value)"
+                        class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:border-[#165334]" />
                 </div>
 
                 <div class="flex items-center justify-end">
@@ -385,4 +386,23 @@
                 }
             });
         });
+        let salesSearchTimer = null;
+
+        function filterSalesRows(rawQuery) {
+            clearTimeout(salesSearchTimer);
+            salesSearchTimer = setTimeout(() => {
+                const q = (rawQuery || '').toLowerCase().trim();
+
+                // Keep mobile and desktop search boxes in sync
+                document.querySelectorAll('input[placeholder="Search orders"]').forEach(el => {
+                    if (el.value !== rawQuery) el.value = rawQuery;
+                });
+
+                // Filter desktop table rows and mobile order cards
+                document.querySelectorAll('tbody tr, .sale-card').forEach(row => {
+                    const text = row.textContent.toLowerCase();
+                    row.style.display = text.includes(q) ? '' : 'none';
+                });
+            }, 180);
+        }
     </script>

@@ -998,12 +998,14 @@ Route::get('/online-orders', function (\Illuminate\Http\Request $request) {
         $search = trim($request->search);
         $cleanId = ltrim(str_ireplace('#ON-', '', $search), '0');
         $query->where(function ($q) use ($search, $cleanId) {
-            $q->where('full_name', 'like', "%{$search}%");
+            $q->where('full_name', 'like', "%{$search}%")
+                ->orWhere('payment_reference', 'like', "%{$search}%");
             if (is_numeric($cleanId)) {
                 $q->orWhere('id', (int) $cleanId);
             }
         });
     }
+
 
     $orders = $query->get();
     $ordersTodayCount = \App\Models\OnlineOrder::whereDate('created_at', today())->count();

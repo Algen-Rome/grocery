@@ -267,6 +267,26 @@
                 img.classList.remove('hidden');
                 if (initial) initial.classList.add('hidden');
             }
+            document.addEventListener('submit', function (e) {
+                const form = e.target;
+                if (!form || form.dataset.submitting === 'true') {
+                    e.preventDefault();
+                    return;
+                }
+                // Skip GET search/filter forms so live search never locks
+                if ((form.method || 'GET').toUpperCase() === 'GET') {
+                    return;
+                }
+                form.dataset.submitting = 'true';
+                form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(btn => {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-60', 'cursor-not-allowed');
+                    if (btn.tagName === 'BUTTON' && btn.textContent.trim().length < 30) {
+                        btn.textContent = 'Processing...';
+                    }
+                });
+            });
+
         </script>
     @endauth
 
