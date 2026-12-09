@@ -17,7 +17,7 @@
     <!-- Asset Compiler Engine Bundle -->
     @if(isset($page))
         @viteReactRefresh
-        @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/Pages/{$page['component']}.tsx"])
+        @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         @inertiaHead
     @endif
 </head>

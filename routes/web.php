@@ -1356,6 +1356,38 @@ Route::get('/logout', function (\Illuminate\Http\Request $request) {
     return redirect()->route('login');
 });
 
+Route::get('/forgot-password', function () {
+    return \Inertia\Inertia::render('auth/forgot-password');
+})->middleware('guest')->name('password.request');
+
+Route::post('/forgot-password', function (\Illuminate\Http\Request $request) {
+    $validated = $request->validate([
+        'email' => 'required|email',
+        'phone' => 'required|string|max:20',
+        'password' => 'required|string|min:8|confirmed',
+    ]);
+
+    $user = \App\Models\User::where('email', $validated['email'])
+        ->where('phone', $validated['phone'])
+        ->first();
+
+    if (!$user) {
+        return back()->withErrors([
+            'email' => 'No active account matches that email and phone number.',
+        ]);
+    }
+
+    if ($user->status === 'Archived') {
+        return back()->withErrors([
+            'email' => 'This account has been archived. Contact the store owner.',
+        ]);
+    }
+
+    $user->password = \Illuminate\Support\Facades\Hash::make($validated['password']);
+    $user->save();
+
+    return redirect()->route('login')->with('status', 'Password reset successfully! You can now log in.');
+})->middleware('guest')->name('password.update.direct');
 
 
 require __DIR__ . '/auth.php';
