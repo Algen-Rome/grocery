@@ -19,10 +19,11 @@ export default function ForgotPassword() {
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        post(route('password.update.direct'), {
+        post('/forgot-password', {
             onFinish: () => reset('password', 'password_confirmation'),
         });
     };
+
 
     return (
         <div className="fixed inset-0 z-[9999] w-full min-h-screen bg-[#1b5335] flex items-center justify-center p-4 font-sans text-gray-900 overflow-y-auto">
@@ -99,6 +100,10 @@ export default function ForgotPassword() {
                             className="w-full bg-gray-100 border-none rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1b5335]"
                             required
                         />
+                        {errors.password_confirmation && (
+                            <p className="mt-1 text-xs text-red-500 font-semibold">{errors.password_confirmation}</p>
+                        )}
+
                     </div>
 
                     <div className="pt-3 space-y-4 text-center">

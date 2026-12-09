@@ -1324,12 +1324,14 @@ Route::post('/profile/update', function (\Illuminate\Http\Request $request) {
         'name' => 'required|string|max:255',
         'email' => 'required|email|max:255|unique:users,email,' . $user->id,
         'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        'phone' => 'nullable|string|max:20',
         'current_password' => 'nullable|required_with:new_password|current_password',
         'new_password' => 'nullable|string|min:8|confirmed',
     ]);
 
     $user->name = $validated['name'];
     $user->email = $validated['email'];
+    $user->phone = $validated['phone'] ?? null;
 
     if ($request->hasFile('photo')) {
         if ($user->profile_photo_path) {
@@ -1367,9 +1369,11 @@ Route::post('/forgot-password', function (\Illuminate\Http\Request $request) {
         'password' => 'required|string|min:8|confirmed',
     ]);
 
+    $cleanPhone = preg_replace('/\D+/', '', $validated['phone']);
+
     $user = \App\Models\User::where('email', $validated['email'])
-        ->where('phone', $validated['phone'])
-        ->first();
+        ->get()
+        ->first(fn($u) => preg_replace('/\D+/', '', (string) $u->phone) === $cleanPhone);
 
     if (!$user) {
         return back()->withErrors([
@@ -1377,11 +1381,12 @@ Route::post('/forgot-password', function (\Illuminate\Http\Request $request) {
         ]);
     }
 
-    if ($user->status === 'Archived') {
+    if ($user->is_archived) {
         return back()->withErrors([
             'email' => 'This account has been archived. Contact the store owner.',
         ]);
     }
+
 
     $user->password = \Illuminate\Support\Facades\Hash::make($validated['password']);
     $user->save();
