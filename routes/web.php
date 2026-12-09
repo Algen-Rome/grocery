@@ -1323,7 +1323,7 @@ Route::post('/profile/update', function (\Illuminate\Http\Request $request) {
     $validated = $request->validate([
         'name' => 'required|string|max:255',
         'email' => 'required|email|max:255|unique:users,email,' . $user->id,
-        'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
         'phone' => 'nullable|string|max:20',
         'current_password' => 'nullable|required_with:new_password|current_password',
         'new_password' => 'nullable|string|min:8|confirmed',
@@ -1333,12 +1333,14 @@ Route::post('/profile/update', function (\Illuminate\Http\Request $request) {
     $user->email = $validated['email'];
     $user->phone = $validated['phone'] ?? null;
 
-    if ($request->hasFile('photo')) {
-        if ($user->profile_photo_path) {
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo_path);
+    if ($request->hasFile('photo') && $request->file('photo')->isValid()) {
+        if ($user->profile_photo_path && file_exists(public_path($user->profile_photo_path))) {
+            @unlink(public_path($user->profile_photo_path));
         }
-
-        $user->profile_photo_path = $request->file('photo')->store('profile-photos', 'public');
+        $file = $request->file('photo');
+        $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+        $file->move(public_path('profile-photos'), $filename);
+        $user->profile_photo_path = 'profile-photos/' . $filename;
     }
 
     if (!empty($validated['new_password'])) {
@@ -1362,37 +1364,61 @@ Route::get('/forgot-password', function () {
     return \Inertia\Inertia::render('auth/forgot-password');
 })->middleware('guest')->name('password.request');
 
-Route::post('/forgot-password', function (\Illuminate\Http\Request $request) {
+Route::post('/forgot-password/lookup', function (\Illuminate\Http\Request $request) {
     $validated = $request->validate([
-        'email' => 'required|email',
-        'phone' => 'required|string|max:20',
-        'password' => 'required|string|min:8|confirmed',
+        'login' => 'required|string|max:255',
     ]);
 
-    $cleanPhone = preg_replace('/\D+/', '', $validated['phone']);
-
-    $user = \App\Models\User::where('email', $validated['email'])
-        ->get()
-        ->first(fn($u) => preg_replace('/\D+/', '', (string) $u->phone) === $cleanPhone);
+    $login = trim($validated['login']);
+    $user = \App\Models\User::where('email', $login)
+        ->orWhere('name', $login)
+        ->first();
 
     if (!$user) {
         return back()->withErrors([
-            'email' => 'No active account matches that email and phone number.',
+            'login' => 'No account found with that email or username.',
         ]);
     }
 
     if ($user->is_archived) {
         return back()->withErrors([
-            'email' => 'This account has been archived. Contact the store owner.',
+            'login' => 'This account has been archived. Contact the store owner.',
         ]);
     }
 
+    session(['password_reset_user_id' => $user->id]);
+
+    return back()->with('reset_email', $user->email);
+})->middleware('guest')->name('password.lookup');
+
+Route::post('/forgot-password/reset', function (\Illuminate\Http\Request $request) {
+    $userId = session('password_reset_user_id');
+
+    if (!$userId) {
+        return back()->withErrors([
+            'password' => 'Reset session expired. Please enter your email or username again.',
+        ]);
+    }
+
+    $validated = $request->validate([
+        'password' => 'required|string|min:8|confirmed',
+    ]);
+
+    $user = \App\Models\User::find($userId);
+
+    if (!$user || $user->is_archived) {
+        return back()->withErrors([
+            'password' => 'Account unavailable. Please contact the store owner.',
+        ]);
+    }
 
     $user->password = \Illuminate\Support\Facades\Hash::make($validated['password']);
     $user->save();
 
-    return redirect()->route('login')->with('status', 'Password reset successfully! You can now log in.');
-})->middleware('guest')->name('password.update.direct');
+    session()->forget('password_reset_user_id');
+
+    return back()->with('password_updated', true);
+})->middleware('guest')->name('password.reset.direct');
 
 
 require __DIR__ . '/auth.php';

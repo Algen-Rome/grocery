@@ -9,6 +9,15 @@
     @endif
     <script src="https://cdn.tailwindcss.com"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        input[type="checkbox"].peer:checked+div::after,
+        input[type="checkbox"].peer:checked~div::after,
+        input[type="checkbox"].peer:checked+div>span,
+        input[type="checkbox"].peer:checked~div>span {
+            transform: translateX(20px) !important;
+        }
+    </style>
+
 
 </head>
 
@@ -113,8 +122,11 @@
                 $user = auth()->user();
                 $avatarPath = $user?->profile_photo_path ?? $user?->avatar ?? $user?->image ?? null;
                 $avatarUrl = $avatarPath
-                    ? (str_starts_with($avatarPath, 'http') ? $avatarPath : asset('storage/' . ltrim($avatarPath, '/')))
+                    ? (str_starts_with($avatarPath, 'http')
+                        ? $avatarPath
+                        : asset(ltrim(str_replace('storage/', '', $avatarPath), '/')))
                     : null;
+
             @endphp
 
             <!-- MOBILE TOP GREEN HEADER (Matches Mobile Mockup) -->
